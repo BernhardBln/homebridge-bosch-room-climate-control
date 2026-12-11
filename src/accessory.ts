@@ -1,6 +1,6 @@
 import { Service, PlatformAccessory, Characteristic, CharacteristicValue, Logger, HAPStatus } from 'homebridge';
 
-import * as packageJson from './package.json';
+import { PLUGIN_VERSION } from './settings';
 import { BoschRoomClimateControlPlatform } from './platform';
 import { BoschClimateControlState } from './types/BoschClimateControlState';
 import { errorMessage, pretty } from './utils';
@@ -67,7 +67,7 @@ export class BoschRoomClimateControlAccessory {
       .setCharacteristic(this.platform.Characteristic.Manufacturer, platformAccessory.context.device.manufacturer)
       .setCharacteristic(this.platform.Characteristic.Model, platformAccessory.context.device.deviceModel)
       .setCharacteristic(this.platform.Characteristic.SerialNumber, platformAccessory.context.device.serial)
-      .setCharacteristic(this.platform.Characteristic.FirmwareRevision, packageJson.version);
+      .setCharacteristic(this.platform.Characteristic.FirmwareRevision, PLUGIN_VERSION);
 
     // register synchronously, so that props are set before any value is written,
     // and no HomeKit request arrives before the handlers exist

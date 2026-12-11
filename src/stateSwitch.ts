@@ -1,6 +1,6 @@
 import {Service, PlatformAccessory, CharacteristicValue, Logger} from 'homebridge';
 
-import * as packageJson from './package.json';
+import {PLUGIN_VERSION} from './settings';
 import {BoschRoomClimateControlPlatform} from './platform';
 import {errorMessage, pretty} from './utils';
 
@@ -41,7 +41,7 @@ export class BoschUserDefinedStateSwitch {
       .setCharacteristic(this.platform.Characteristic.Manufacturer, 'BOSCH')
       .setCharacteristic(this.platform.Characteristic.Model, 'User Defined State')
       .setCharacteristic(this.platform.Characteristic.SerialNumber, platformAccessory.context.id)
-      .setCharacteristic(this.platform.Characteristic.FirmwareRevision, packageJson.version);
+      .setCharacteristic(this.platform.Characteristic.FirmwareRevision, PLUGIN_VERSION);
 
     this.log.info('Registering characteristic handlers...');
 
