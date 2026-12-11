@@ -1,4 +1,4 @@
-import { Service, PlatformAccessory, Characteristic, CharacteristicValue, Logger, HAPStatus } from 'homebridge';
+import { Service, PlatformAccessory, Characteristic, CharacteristicValue, Logger } from 'homebridge';
 
 import { PLUGIN_VERSION } from './settings';
 import { BoschRoomClimateControlPlatform } from './platform';
@@ -351,7 +351,7 @@ export class BoschRoomClimateControlAccessory {
       this.log.warn(`Unsupported target heating cooling state ${value}`);
 
       throw new this.platform.api.hap.HapStatusError(
-        HAPStatus.INVALID_VALUE_IN_REQUEST,
+        this.platform.api.hap.HAPStatus.INVALID_VALUE_IN_REQUEST,
       );
     });
   }
@@ -384,7 +384,7 @@ export class BoschRoomClimateControlAccessory {
         this.log.warn('Cannot set target temperature while room control mode is set to off');
 
         throw new this.platform.api.hap.HapStatusError(
-          HAPStatus.INVALID_VALUE_IN_REQUEST,
+          this.platform.api.hap.HAPStatus.INVALID_VALUE_IN_REQUEST,
         );
       }
 
@@ -392,7 +392,7 @@ export class BoschRoomClimateControlAccessory {
         this.log.debug('No value provided for target temperature');
 
         throw new this.platform.api.hap.HapStatusError(
-          HAPStatus.INVALID_VALUE_IN_REQUEST,
+          this.platform.api.hap.HAPStatus.INVALID_VALUE_IN_REQUEST,
         );
       }
 
@@ -422,7 +422,7 @@ export class BoschRoomClimateControlAccessory {
       this.log.error(`Unsupported temperature display unit ${value}`);
 
       throw new this.platform.api.hap.HapStatusError(
-        HAPStatus.INVALID_VALUE_IN_REQUEST,
+        this.platform.api.hap.HAPStatus.INVALID_VALUE_IN_REQUEST,
       );
     }
   }
@@ -479,7 +479,7 @@ export class BoschRoomClimateControlAccessory {
     this.log.warn('Accessory not available');
 
     throw new this.platform.api.hap.HapStatusError(
-      HAPStatus.SERVICE_COMMUNICATION_FAILURE,
+      this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
     );
   }
 
