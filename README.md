@@ -6,6 +6,42 @@ This [Homebridge](https://github.com/homebridge/homebridge) plugin implements **
 
 > Note: This plugin has only been tested manually with Radiator Thermostats II and is at an early stage where unexpected behavior may occur
 
+## This branch: `homebridge-pi` (deploy branch)
+
+This branch exists to install the plugin straight from this fork into a Homebridge installation. It is `user-defined-states` plus one commit that sets `"private": true` in `package.json`.
+
+`"private": true` stops the Homebridge UI from checking npm for updates of this package. Without it, the UI would offer the upstream npm version as an "update" (also via "Update all") and replace this build. **Never merge that commit upstream**, it also blocks `npm publish`.
+
+The Homebridge UI cannot update a plugin installed from git, so updates are done on the command line. The paths below are those of a standard `hb-service` installation (e.g. the Homebridge Raspberry Pi image).
+
+### Install or update
+
+1. Bring the deploy branch up to date and push it:
+
+   ```sh
+   git switch homebridge-pi
+   git merge user-defined-states
+   git push
+   ```
+
+2. On the Homebridge host, install from git (npm builds the plugin via its `prepare` script):
+
+   ```sh
+   cd /var/lib/homebridge
+   sudo -u homebridge -H env PATH=/opt/homebridge/bin:/usr/bin:/bin \
+     npm install "git+https://github.com/BernhardBln/homebridge-bosch-room-climate-control.git#homebridge-pi"
+   ```
+
+   `/opt/homebridge/bin` must come first in `PATH`, so that Homebridge's own Node.js and npm are used rather than the system ones.
+
+3. Restart Homebridge:
+
+   ```sh
+   sudo systemctl restart homebridge
+   ```
+
+To go back to the npm version, run `sudo hb-service add homebridge-bosch-room-climate-control@latest` and restart Homebridge.
+
 ## Why not use the built-in HomeKit integration?
 
 The official and built-in HomeKit integration for Bosch Smart Home thermostats is functionally limited. Currently it is not possible to control thermostats that are grouped into a room (room climate control), to switch between manual and automatic mode, or to turn the heating on and off.
