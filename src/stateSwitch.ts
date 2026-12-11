@@ -1,36 +1,20 @@
-import {Service, PlatformAccessory, CharacteristicValue, Logger, HAPStatus} from 'homebridge';
-import {BshbError, BshbErrorType} from 'bosch-smart-home-bridge';
+import {Service, PlatformAccessory, CharacteristicValue, Logger} from 'homebridge';
 
 import * as packageJson from './package.json';
 import {BoschRoomClimateControlPlatform} from './platform';
-import {pretty} from './utils';
+import {errorMessage, pretty} from './utils';
 
-import {
-  BoschUserDefinedState,
-  isUserDefinedState,
-} from './types';
-import {
-  BoschUserDefinedStateLongPollingResult,
-} from './types/BoschUserDefinedStateLongPollingResult';
-
-const ON: boolean = true;
-const OFF: boolean = false;
-
-export type SwitchState =
-  typeof ON |
-  typeof OFF;
+import {BoschUserDefinedState} from './types';
+import {BoschUserDefinedStateLongPollingResult} from './types/BoschUserDefinedStateLongPollingResult';
 
 export type AccessoryState = {
   available: boolean;
-  deviceState: SwitchState;
+  deviceState: boolean;
 };
 
 export class BoschUserDefinedStateSwitch {
 
-  private state: AccessoryState = {
-    available: true,
-    deviceState: OFF,
-  };
+  private readonly state: AccessoryState;
 
   public get type(): typeof Service.Switch {
     return this.platform.Service.Switch;
@@ -46,13 +30,26 @@ export class BoschUserDefinedStateSwitch {
   ) {
     this.log.info('Creating accessory...');
 
+    // the context comes from the list of user defined states (or a long polling event), which includes the state,
+    // so there is no need to fetch every single state from the BSHC
+    this.state = {
+      available: true,
+      deviceState: platformAccessory.context.state === true,
+    };
+
     this.platformAccessory.getService(this.platform.Service.AccessoryInformation)!
       .setCharacteristic(this.platform.Characteristic.Manufacturer, 'BOSCH')
       .setCharacteristic(this.platform.Characteristic.Model, 'User Defined State')
       .setCharacteristic(this.platform.Characteristic.SerialNumber, platformAccessory.context.id)
       .setCharacteristic(this.platform.Characteristic.FirmwareRevision, packageJson.version);
 
-    this.registerHandlers();
+    this.log.info('Registering characteristic handlers...');
+
+    this.service.getCharacteristic(this.platform.Characteristic.On)
+      .onGet(this.handleOnGet.bind(this))
+      .onSet(this.handleOnSet.bind(this));
+
+    this.updateCharacteristics(this.getLocalState());
   }
 
   public dispose(): void {
@@ -74,55 +71,23 @@ export class BoschUserDefinedStateSwitch {
     );
   }
 
-  public onBoschEvent(longPollingResult: BoschUserDefinedStateLongPollingResult): void {
+  /**
+   * Updates the switch from a long polling event or from a sync of all user defined states.
+   */
+  public onBoschEvent(userDefinedState: BoschUserDefinedState | BoschUserDefinedStateLongPollingResult): void {
     try {
-      if (isUserDefinedState(longPollingResult)) {
-        this.updateLocalState(longPollingResult);
-        this.updateCharacteristics(this.getLocalState());
-      }
-    } catch (e) {
-      this.setUnavailable();
-    }
-  }
-
-  private async registerHandlers(): Promise<void> {
-    this.log.info('Initializing accessory...');
-
-    await this.syncAccessory();
-
-    this.log.info('Registering characteristic handlers...');
-
-    this.service.getCharacteristic(this.platform.Characteristic.On)
-      .onGet(this.handleCurrentSwitchStateGet.bind(this))
-      .onSet(this.handleCurrentSwitchStateSet.bind(this));
-  }
-
-  private async syncAccessory(): Promise<void> {
-    this.log.info('Updating state...');
-
-    return this.platform.queue.add(async () => {
-      const deviceId = this.platformAccessory.context.id;
-
-      try {
-        const data = (await this.platform.bshcApi.getUserDefinedState(deviceId));
-        this.updateLocalState(data);
-
-      } catch (e) {
-        this.log.warn('Could not fetch device state', e);
-        this.setUnavailable();
+      if (typeof userDefinedState.state !== 'boolean') {
+        this.log.debug(`Ignoring event without state for ${userDefinedState.id}`);
         return;
       }
 
+      this.state.available = true;
+      this.state.deviceState = userDefinedState.state;
       this.updateCharacteristics(this.getLocalState());
-    });
-  }
-
-
-  private updateLocalState(deviceServiceData: BoschUserDefinedState): void {
-    this.state.available = true;
-
-    this.log.debug(`Attempting to set local state from device service data ${deviceServiceData.id}...`);
-    this.state.deviceState = deviceServiceData.state ? ON : OFF;
+    } catch (e) {
+      this.log.warn(`Could not handle event: ${errorMessage(e)}`);
+      this.setUnavailable();
+    }
   }
 
   private updateCharacteristics(state: AccessoryState) {
@@ -135,35 +100,31 @@ export class BoschUserDefinedStateSwitch {
     }
   }
 
-  private async handleCurrentSwitchStateGet(): Promise<SwitchState> {
+  private async handleOnGet(): Promise<boolean> {
     this.throwErrorIfUnavailable();
 
-    this.log.debug(`Getting current state of ${this.platformAccessory.context.name}}...`);
+    this.log.debug(`Getting current state of ${this.platformAccessory.context.name}...`);
 
-    const state = this.getLocalState();
-    return this.getCurrentSwitchState(state);
+    return this.state.deviceState;
   }
 
-  private async handleCurrentSwitchStateSet(value: CharacteristicValue): Promise<void> {
-    this.state.deviceState = value as SwitchState;
+  private async handleOnSet(value: CharacteristicValue): Promise<void> {
+    this.throwErrorIfUnavailable();
 
-    await this.platform.queue.add(async () => {
-      this.throwErrorIfUnavailable();
+    const targetState = value === true || value === 1;
 
-      this.log.debug(`Setting target user defined state ${this.platformAccessory.context.name} to ${value}...`);
+    this.log.debug(`Setting user defined state ${this.platformAccessory.context.name} to ${targetState}...`);
 
+    await this.platform.enqueue(async () => {
       try {
-        await this.platform.bshcApi.setUserDefinedState(this.platformAccessory.context.id, this.state.deviceState);
-
+        await this.platform.bshcApi.setUserDefinedState(this.platformAccessory.context.id, targetState);
       } catch (e) {
-        this.throwHapStatusError(e as BshbError);
+        throw this.platform.toHapStatusError(e, this.log);
       }
-
     });
-  }
 
-  private getCurrentSwitchState(state: AccessoryState) {
-    return state.deviceState === ON;
+    // only after the BSHC accepted the change, so that a failed request does not leave a wrong local state
+    this.state.deviceState = targetState;
   }
 
   private throwErrorIfUnavailable() {
@@ -174,28 +135,8 @@ export class BoschUserDefinedStateSwitch {
     this.log.warn('Accessory not available');
 
     throw new this.platform.api.hap.HapStatusError(
-      HAPStatus.SERVICE_COMMUNICATION_FAILURE,
+      this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
     );
-  }
-
-  private throwHapStatusError(error: BshbError): void {
-    const e = error as BshbError;
-    this.log.error(e.message);
-
-    switch (e.errorType) {
-      case BshbErrorType.TIMEOUT:
-        throw new this.platform.api.hap.HapStatusError(
-          HAPStatus.OPERATION_TIMED_OUT,
-        );
-      case BshbErrorType.PARSING:
-        throw new this.platform.api.hap.HapStatusError(
-          HAPStatus.INVALID_VALUE_IN_REQUEST,
-        );
-      default:
-        throw new this.platform.api.hap.HapStatusError(
-          HAPStatus.SERVICE_COMMUNICATION_FAILURE,
-        );
-    }
   }
 
   private get log(): Logger {

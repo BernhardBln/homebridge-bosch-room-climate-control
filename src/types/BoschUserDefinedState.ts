@@ -9,9 +9,9 @@ export type BoschUserDefinedState = {
 
 export function isUserDefinedState(deviceServiceData: any)
   : deviceServiceData is BoschUserDefinedState {
-    if (deviceServiceData['@type'] === BoschServiceId.UserDefinedState) {
-        return true;
-    }
+  if (deviceServiceData?.['@type'] === BoschServiceId.UserDefinedState) {
+    return true;
+  }
 
-    return false;
+  return false;
 }

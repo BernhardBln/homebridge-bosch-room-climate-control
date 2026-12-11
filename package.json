@@ -3,12 +3,12 @@
   "version": "1.2.2",
   "description": "Control multiple Bosch Smart Home devices through room climate control of the BSHC API",
   "engines": {
-    "node": ">=18.16.0 || ^20.15.1 || ^22",
-    "homebridge": ">=1.6.0 || ^2.0.0-beta.0"
+    "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
+    "homebridge": "^1.8.0 || ^2.0.0"
   },
   "main": "dist/index.js",
   "scripts": {
-    "lint": "eslint src/**.ts --max-warnings=0",
+    "lint": "eslint 'src/**/*.ts' --max-warnings=0",
     "watch": "npm run build && npm link && nodemon",
     "build": "rimraf ./dist && tsc",
     "prepublishOnly": "npm run lint && npm run build"
@@ -36,7 +36,7 @@
     "@typescript-eslint/parser": "^8.46.4",
     "@stylistic/eslint-plugin": "^5.5.0",
     "eslint": "^9.39.1",
-    "homebridge": "^1.11.1",
+    "homebridge": "^2.0.0",
     "nodemon": "^3.1.11",
     "rimraf": "^6.1.0",
     "ts-node": "^10.9.2",
@@ -44,6 +44,7 @@
   },
   "dependencies": {
     "bosch-smart-home-bridge": "^1.7.45",
-    "p-queue": "npm:@esm2cjs/p-queue@^7.3.0"
+    "p-queue": "npm:@esm2cjs/p-queue@^7.3.0",
+    "rxjs": "^7.8.1"
   }
 }
