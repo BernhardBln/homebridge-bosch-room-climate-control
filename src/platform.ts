@@ -2,10 +2,8 @@ import * as fs from 'fs';
 import {
   API,
   APIEvent,
-  Categories,
   Characteristic,
   DynamicPlatformPlugin,
-  HAPStatus,
   Logger,
   PlatformAccessory,
   PlatformConfig,
@@ -189,7 +187,7 @@ export class BoschRoomClimateControlPlatform implements DynamicPlatformPlugin {
       return await this.queue.add(task) as T;
     } catch (e) {
       if (isQueueTimeoutError(e)) {
-        throw new this.api.hap.HapStatusError(HAPStatus.OPERATION_TIMED_OUT);
+        throw new this.api.hap.HapStatusError(this.api.hap.HAPStatus.OPERATION_TIMED_OUT);
       }
 
       throw e;
@@ -207,8 +205,8 @@ export class BoschRoomClimateControlPlatform implements DynamicPlatformPlugin {
     log.error(errorMessage(error));
 
     const status = error instanceof BshbError && error.errorType === BshbErrorType.TIMEOUT ?
-      HAPStatus.OPERATION_TIMED_OUT :
-      HAPStatus.SERVICE_COMMUNICATION_FAILURE;
+      this.api.hap.HAPStatus.OPERATION_TIMED_OUT :
+      this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE;
 
     return new this.api.hap.HapStatusError(status);
   }
@@ -475,7 +473,7 @@ export class BoschRoomClimateControlPlatform implements DynamicPlatformPlugin {
     const accessory = new this.api.platformAccessory<AccessoryContext>(
       this.getAccessoryDisplayName(room.name, device.name),
       uuid,
-      Categories.THERMOSTAT,
+      this.api.hap.Categories.THERMOSTAT,
     );
 
     accessory.context.device = device;
@@ -520,7 +518,7 @@ export class BoschRoomClimateControlPlatform implements DynamicPlatformPlugin {
     const userDefinedStateSwitchAcc = new this.api.platformAccessory<BoschUserDefinedState>(
       this.getSwitchDisplayName(userDefinedState.name),
       uuid,
-      Categories.SWITCH,
+      this.api.hap.Categories.SWITCH,
     );
 
     userDefinedStateSwitchAcc.context = userDefinedState;
